@@ -10,6 +10,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':
 
 let bills = loadBills();
 let currentDetailId = null;
+let editingId = null; // id of saved bill being edited, null = new bill
+let editingCreatedAt = null;
 
 function loadBills() {
   try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch { return []; }
@@ -78,7 +80,17 @@ function recalc() {
 }
 
 /* ---------- Bill form ---------- */
+function setEditMode(bill) {
+  editingId = bill ? bill.id : null;
+  editingCreatedAt = bill ? (bill.createdAt || null) : null;
+  $('editBanner').hidden = !bill;
+  if (bill) $('editBannerText').textContent = `✏️ Editing Invoice #${bill.invoiceNo} — changes save karne par yehi bill update hoga.`;
+  $('saveBtn').textContent = bill ? 'Update Bill' : 'Save Bill';
+  $('tabNew').textContent = bill ? '✏️ Edit Bill' : '＋ New Bill';
+}
 function newBill() {
+  setEditMode(null);
+  $('proprietor').value = 'Muhammad Tayyab Mahmood';
   $('customerName').value = '';
   $('customerPhone').value = '';
   $('invoiceNo').value = nextInvoiceNo();
@@ -88,10 +100,29 @@ function newBill() {
   status('');
   showView('bill');
 }
+function editBill(id) {
+  const b = bills.find((x) => x.id === id);
+  if (!b) return;
+  setEditMode(b);
+  $('proprietor').value = b.proprietor || 'Muhammad Tayyab Mahmood';
+  $('customerName').value = b.customerName || '';
+  $('customerPhone').value = b.customerPhone || '';
+  $('invoiceNo').value = b.invoiceNo;
+  $('billDate').value = b.date || todayStr();
+  $('itemsBody').innerHTML = '';
+  (b.items.length ? b.items : [{}]).forEach((it) => addItemRow(it));
+  recalc();
+  status(`Invoice #${b.invoiceNo} edit ke liye khul gaya hai.`);
+  showView('bill');
+}
+function cancelEdit() {
+  newBill();
+  status('Edit cancel ho gaya — purana bill waisa hi hai.');
+}
 function collectBill() {
   const items = readItems();
   return {
-    id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    id: editingId || ('b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)),
     invoiceNo: Number($('invoiceNo').value) || nextInvoiceNo(),
     date: $('billDate').value || todayStr(),
     proprietor: $('proprietor').value.trim(),
@@ -99,28 +130,34 @@ function collectBill() {
     customerPhone: $('customerPhone').value.trim(),
     items,
     total: items.reduce((s, i) => s + i.amount, 0),
-    createdAt: new Date().toISOString(),
+    createdAt: editingCreatedAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   };
 }
 async function saveBill() {
   const bill = collectBill();
   if (!bill.items.length) { status('Pehle kam az kam ek item likhen.'); return null; }
-  const existing = bills.findIndex((b) => b.invoiceNo === bill.invoiceNo);
-  if (existing >= 0 && !confirm(`Invoice No. ${bill.invoiceNo} pehle se history mein hai. Usay replace kar dun?`)) return null;
-  if (existing >= 0) bill.id = bills[existing].id;
-  bills = bills.filter((b) => b.invoiceNo !== bill.invoiceNo);
+  const wasEditing = !!editingId;
+  // Collision only if invoice number belongs to a DIFFERENT saved bill
+  const clash = bills.find((b) => b.invoiceNo === bill.invoiceNo && b.id !== bill.id);
+  if (clash && !confirm(`Invoice No. ${bill.invoiceNo} pehle se history mein hai. Usay replace kar dun?`)) return null;
+  bills = bills.filter((b) => b.id !== bill.id && b.invoiceNo !== bill.invoiceNo);
   bills.unshift(bill);
+  bills.sort((a, b) => b.invoiceNo - a.invoiceNo);
   persist();
-  status(`Bill No. ${bill.invoiceNo} save ho gaya — Total Rs. ${fmt(bill.total)}`);
-  syncToCloud(bill);
+  setEditMode(null);
+  status(wasEditing
+    ? `Bill No. ${bill.invoiceNo} update ho gaya — Total Rs. ${fmt(bill.total)}`
+    : `Bill No. ${bill.invoiceNo} save ho gaya — Total Rs. ${fmt(bill.total)}`);
+  syncToCloud(bill, wasEditing);
   return bill;
 }
 
 /* ---------- Optional Neon cloud sync ---------- */
-async function syncToCloud(bill) {
+async function syncToCloud(bill, isUpdate = false) {
   try {
     const r = await fetch('/api/bills', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: isUpdate ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(bill),
     });
     if (r.ok) status(`Bill No. ${bill.invoiceNo} save + cloud sync ho gaya.`);
@@ -132,8 +169,12 @@ async function pullFromCloud() {
     if (!r.ok) return;
     const cloud = await r.json();
     if (!Array.isArray(cloud)) return;
+    const stamp = (b) => Date.parse(b.updatedAt || b.createdAt || 0) || 0;
     const byNo = new Map(bills.map((b) => [b.invoiceNo, b]));
-    cloud.forEach((b) => { if (!byNo.has(b.invoiceNo)) byNo.set(b.invoiceNo, b); });
+    cloud.forEach((b) => {
+      const local = byNo.get(b.invoiceNo);
+      if (!local || stamp(b) > stamp(local)) byNo.set(b.invoiceNo, b);
+    });
     bills = [...byNo.values()].sort((a, b) => b.invoiceNo - a.invoiceNo);
     persist();
   } catch { /* local only */ }
@@ -151,15 +192,21 @@ function renderHistory() {
     : '';
   $('historyList').innerHTML = list.length ? list.map((b) => `
     <div class="bill-row" data-id="${b.id}">
-      <div>
+      <div class="row-main">
         <div class="who">${esc(b.customerName || '(No name)')} · Bill #${b.invoiceNo}</div>
         <div class="sub">${esc(b.date)}${b.customerPhone ? ' · ' + esc(b.customerPhone) : ''} · ${b.items.length} item(s)</div>
       </div>
-      <div class="total">Rs. ${fmt(b.total)}</div>
+      <div class="row-side">
+        <div class="total">Rs. ${fmt(b.total)}</div>
+        <button class="btn edit-btn" data-edit="${b.id}">✏️ Edit</button>
+      </div>
     </div>`).join('')
     : '<div class="empty">Abhi koi bill history mein nahi hai.<br>New Bill bana kar Save karen.</div>';
   document.querySelectorAll('.bill-row').forEach((el) => {
     el.onclick = () => showDetail(el.dataset.id);
+  });
+  document.querySelectorAll('[data-edit]').forEach((el) => {
+    el.onclick = (e) => { e.stopPropagation(); editBill(el.dataset.edit); };
   });
 }
 function billDetailHTML(b) {
@@ -253,7 +300,7 @@ function loadLogo() {
 async function renderBillCanvas(b) {
   const W = 1080, M = 56, rowH = 58;
   const items = b.items || [];
-  const tableTop = 560;
+  const tableTop = 356;
   const H = tableTop + 64 + Math.max(items.length, 1) * rowH + 210;
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
@@ -261,21 +308,29 @@ async function renderBillCanvas(b) {
   const logo = await loadLogo();
   // Background
   ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
-  // Header (indigo)
-  ctx.fillStyle = '#312e81'; ctx.fillRect(0, 0, W, 240);
-  ctx.fillStyle = '#f59e0b'; ctx.fillRect(0, 240, W, 8);
-  if (logo) ctx.drawImage(logo, M, 34, 172, 172);
+  // Header (indigo, compact — title on ONE line, auto-fit font)
+  const headerH = 158;
+  ctx.fillStyle = '#312e81'; ctx.fillRect(0, 0, W, headerH);
+  ctx.fillStyle = '#f59e0b'; ctx.fillRect(0, headerH, W, 6);
+  if (logo) ctx.drawImage(logo, M, 19, 110, 110);
+  const titleX = M + 128, titleMaxW = W - M - titleX;
+  const titleCx = titleX + titleMaxW / 2;
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 47px Arial, sans-serif';
-  ctx.fillText('H & S CCTV IP Camera', W / 2 + 60, 92);
-  ctx.fillText('& Computer Mobile', W / 2 + 60, 150);
-  ctx.font = '30px Arial, sans-serif';
+  const title = 'H & S CCTV IP Camera & Computer Mobile';
+  let titleSize = 42;
+  ctx.font = `bold ${titleSize}px Arial, sans-serif`;
+  while (ctx.measureText(title).width > titleMaxW && titleSize > 20) {
+    titleSize -= 1;
+    ctx.font = `bold ${titleSize}px Arial, sans-serif`;
+  }
+  ctx.fillText(title, titleCx, 68);
+  ctx.font = '25px Arial, sans-serif';
   ctx.fillStyle = '#e0e7ff';
-  ctx.fillText('Chak No. 66/JB Dhandra', W / 2 + 60, 198);
-  ctx.font = 'bold 31px Arial, sans-serif';
+  ctx.fillText('Chak No. 66/JB Dhandra', titleCx, 106);
+  ctx.font = 'bold 25px Arial, sans-serif';
   ctx.fillStyle = '#fbbf24';
-  ctx.fillText('Phone: 0316-7429717, 0302-7154547', W / 2, 292);
+  ctx.fillText('Phone: 0316-7429717, 0302-7154547', titleCx, 140);
   // Meta
   ctx.textAlign = 'left'; ctx.fillStyle = '#111827';
   ctx.font = '32px Arial, sans-serif';
@@ -285,18 +340,18 @@ async function renderBillCanvas(b) {
     ['Phone Number:', b.customerPhone || ''],
   ];
   metaL.forEach(([k, v], i) => {
-    const y = 360 + i * 52;
+    const y = 216 + i * 48;
     ctx.fillText(k, M, y);
     ctx.font = 'bold 32px Arial, sans-serif';
     ctx.fillText(String(v), M + 268, y);
     ctx.font = '32px Arial, sans-serif';
   });
   ctx.textAlign = 'right';
-  ctx.fillText('Invoice No:', W - M - 190, 412);
-  ctx.fillText('Date:', W - M - 190, 464);
+  ctx.fillText('Invoice No:', W - M - 190, 264);
+  ctx.fillText('Date:', W - M - 190, 312);
   ctx.font = 'bold 32px Arial, sans-serif';
-  ctx.fillText(String(b.invoiceNo), W - M, 412);
-  ctx.fillText(String(b.date || ''), W - M, 464);
+  ctx.fillText(String(b.invoiceNo), W - M, 264);
+  ctx.fillText(String(b.date || ''), W - M, 312);
   // Faint watermark behind table
   if (logo) {
     ctx.save();
@@ -404,13 +459,15 @@ $('tabNew').onclick = () => showView('bill');
 $('tabHistory').onclick = () => showView('history');
 $('addItemBtn').onclick = () => addItemRow();
 $('newBtn').onclick = () => { if (confirm('Naya bill shuru karun? Unsaved changes khatam ho jayenge.')) newBill(); };
-$('saveBtn').onclick = saveBill;
+$('saveBtn').onclick = async () => { const wasEditing = !!editingId; const b = await saveBill(); if (b && wasEditing) showView('history'); };
+$('cancelEditBtn').onclick = cancelEdit;
 $('imageBtn').onclick = async () => { const b = await saveBill(); if (b) downloadBillImage(b); };
 $('shareImageBtn').onclick = async () => { const b = await saveBill(); if (b) shareBillImage(b); };
 $('printBtn').onclick = async () => { const b = await saveBill(); if (b) printBill(b); };
 $('shareBtn').onclick = async () => { const b = await saveBill(); if (b) shareBill(b); };
 $('searchBox').addEventListener('input', renderHistory);
 $('backBtn').onclick = () => showView('history');
+$('detailEditBtn').onclick = () => { if (currentDetailId) editBill(currentDetailId); };
 $('detailImageBtn').onclick = () => { const b = bills.find((x) => x.id === currentDetailId); if (b) downloadBillImage(b); };
 $('detailShareImageBtn').onclick = () => { const b = bills.find((x) => x.id === currentDetailId); if (b) shareBillImage(b); };
 $('detailPrintBtn').onclick = () => { const b = bills.find((x) => x.id === currentDetailId); if (b) printBill(b); };
@@ -443,7 +500,7 @@ if ('serviceWorker' in navigator) {
 }
 
 if (canShareImage()) { $('shareImageBtn').hidden = false; $('detailShareImageBtn').hidden = false; }
-window.__hsTest = { renderBillCanvas, billImageBlob, collectBill, saveBill, loadBills };
+window.__hsTest = { renderBillCanvas, billImageBlob, collectBill, saveBill, loadBills, editBill, cancelEdit, get bills() { return bills; }, get editingId() { return editingId; } };
 
 /* ---------- Init ---------- */
 newBill();
