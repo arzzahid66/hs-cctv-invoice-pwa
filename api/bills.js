@@ -27,6 +27,19 @@ export default async function handler(req, res) {
       ON CONFLICT (invoice_no) DO UPDATE SET id = EXCLUDED.id, data = EXCLUDED.data`;
     return res.status(200).json({ ok: true });
   }
+  if (req.method === 'PUT') {
+    // Update an edited bill in place (same id; invoice_no may have changed).
+    const b = req.body;
+    if (!b || !b.id || !b.invoiceNo) return res.status(400).json({ error: 'invalid bill' });
+    await sql`DELETE FROM bills WHERE invoice_no = ${b.invoiceNo} AND id <> ${b.id}`;
+    const updated = await sql`UPDATE bills SET invoice_no = ${b.invoiceNo}, data = ${JSON.stringify(b)}
+      WHERE id = ${b.id} RETURNING id`;
+    if (!updated.length) {
+      await sql`INSERT INTO bills (id, invoice_no, data) VALUES (${b.id}, ${b.invoiceNo}, ${JSON.stringify(b)})
+        ON CONFLICT (invoice_no) DO UPDATE SET id = EXCLUDED.id, data = EXCLUDED.data`;
+    }
+    return res.status(200).json({ ok: true });
+  }
   if (req.method === 'DELETE') {
     if (!req.query.id) return res.status(400).json({ error: 'id required' });
     await sql`DELETE FROM bills WHERE id = ${req.query.id}`;
