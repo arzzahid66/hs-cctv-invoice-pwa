@@ -1,0 +1,1 @@
+{"buildCommand":"node scripts/build-assets.mjs","framework":null,"headers":[{"headers":[{"key":"Cache-Control","value":"no-cache"}],"source":"/sw.js"},{"headers":[{"key":"Content-Type","value":"application/manifest+json"}],"source":"/manifest.webmanifest"}],"outputDirectory":"."}

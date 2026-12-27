@@ -1,0 +1,14 @@
+{
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  },
+  "description": "H & S CCTV IP Camera & Computer Mobile \u2014 PWA invoice app with bill history",
+  "name": "hs-cctv-invoice-pwa",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build-assets.mjs",
+    "dev": "node scripts/build-assets.mjs && npx serve ."
+  },
+  "version": "1.0.0",
+  "type": "module"
+}

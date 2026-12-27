@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>H &amp; S CCTV — Invoice</title>
+<meta name="theme-color" content="#312e81">
+<meta name="description" content="H & S CCTV IP Camera & Computer Mobile — invoice app">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="app-header">
+  <img class="logo" src="logo.png" alt="H & S monogram">
+  <div class="header-text">
+    <h1>H &amp; S CCTV IP Camera &amp; Computer Mobile</h1>
+    <p>Chak No. 66/JB Dhandra &nbsp;|&nbsp; Phone: 0316-7429717, 0302-7154547</p>
+  </div>
+  <button id="installBtn" class="install-btn" hidden>Install</button>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button id="tabNew" class="tab active" role="tab">＋ New Bill</button>
+  <button id="tabHistory" class="tab" role="tab">History</button>
+</nav>
+
+<main>
+  <!-- ===== New / Edit Bill ===== -->
+  <section id="viewBill">
+    <div class="card">
+      <div class="grid2">
+        <label>Proprietor
+          <input id="proprietor" type="text" value="Muhammad Tayyab Mahmood">
+        </label>
+        <label>Invoice No.
+          <input id="invoiceNo" type="number" inputmode="numeric" min="1">
+        </label>
+        <label>Customer Name
+          <input id="customerName" type="text" placeholder="Customer ka naam" autocomplete="off">
+        </label>
+        <label>Customer Phone
+          <input id="customerPhone" type="tel" placeholder="03xx-xxxxxxx" autocomplete="off">
+        </label>
+        <label>Date
+          <input id="billDate" type="date">
+        </label>
+      </div>
+    </div>
+
+    <div class="card table-card">
+      <div class="watermark" aria-hidden="true"></div>
+      <table class="items">
+        <thead>
+          <tr><th class="c-sr">Sr.</th><th>Item Name</th><th class="c-qty">Qty</th><th class="c-rate">Rate</th><th class="c-amt">Amount</th><th class="c-x"></th></tr>
+        </thead>
+        <tbody id="itemsBody"></tbody>
+      </table>
+      <button id="addItemBtn" class="btn ghost">＋ Add Item</button>
+      <div class="grand"><span>GRAND TOTAL (Rs.)</span><strong id="grandTotal">0</strong></div>
+    </div>
+
+    <div class="actions">
+      <button id="saveBtn" class="btn primary">Save Bill</button>
+      <button id="imageBtn" class="btn primary">Save as Image</button>
+      <button id="shareImageBtn" class="btn" hidden>Share Image</button>
+      <button id="printBtn" class="btn">Print</button>
+      <button id="shareBtn" class="btn">Share</button>
+      <button id="newBtn" class="btn ghost">New</button>
+    </div>
+    <p id="statusMsg" class="status" role="status"></p>
+  </section>
+
+  <!-- ===== History ===== -->
+  <section id="viewHistory" hidden>
+    <input id="searchBox" class="search" type="search" placeholder="Search customer / invoice no / phone…">
+    <p id="historyMeta" class="status"></p>
+    <div id="historyList"></div>
+  </section>
+
+  <!-- ===== Bill detail ===== -->
+  <section id="viewDetail" hidden>
+    <button id="backBtn" class="btn ghost">← Back to History</button>
+    <div id="detailBody" class="card"></div>
+    <div class="actions">
+      <button id="detailImageBtn" class="btn primary">Save as Image</button>
+      <button id="detailShareImageBtn" class="btn" hidden>Share Image</button>
+      <button id="detailPrintBtn" class="btn">Print</button>
+      <button id="detailShareBtn" class="btn">Share</button>
+      <button id="detailDeleteBtn" class="btn danger">Delete</button>
+    </div>
+  </section>
+</main>
+
+<!-- Printable invoice (print only) -->
+<div id="printArea" aria-hidden="true"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
