@@ -1,0 +1,4 @@
+node_modules/
+.vercel/
+logo.png
+icons/*.png
