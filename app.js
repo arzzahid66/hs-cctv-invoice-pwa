@@ -269,7 +269,8 @@ function printBill(b) {
     <div class="p-sign">
       <div>Customer Signature: ___________________</div>
       <div>For H &amp; S CCTV IP Camera &amp; Computer Mobile:<br><br>___________________</div>
-    </div>`;
+    </div>
+    <div class="p-dev">Developed by Abdul Rehman Zahid | 0348-7356993</div>`;
   window.print();
 }
 async function shareBill(b) {
@@ -301,7 +302,7 @@ async function renderBillCanvas(b) {
   const W = 1080, M = 56, rowH = 58;
   const items = b.items || [];
   const tableTop = 356;
-  const H = tableTop + 64 + Math.max(items.length, 1) * rowH + 210;
+  const H = tableTop + 64 + Math.max(items.length, 1) * rowH + 254;
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -411,6 +412,10 @@ async function renderBillCanvas(b) {
   ctx.fillStyle = '#374151'; ctx.font = '28px Arial, sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText('For H & S CCTV: ______________', W - M, gy + 150);
+  // Developer watermark (small, subtle — marketing line at the very bottom)
+  ctx.fillStyle = 'rgba(107,114,128,0.55)'; ctx.font = '20px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Developed by Abdul Rehman Zahid | 0348-7356993', W / 2, gy + 202);
   return canvas;
 }
 function billImageBlob(b) {

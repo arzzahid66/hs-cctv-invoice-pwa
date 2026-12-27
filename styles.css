@@ -93,5 +93,6 @@ table.items{width:100%;border-collapse:collapse;position:relative}
   .p-wm{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:300px;opacity:.07}
   .p-total{display:flex;justify-content:space-between;background:#312e81;color:#fff;font-weight:800;padding:11px 14px;margin-top:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .p-sign{display:flex;justify-content:space-between;margin-top:56px}
+  .p-dev{text-align:center;color:rgba(107,114,128,.55);font-size:9px;margin-top:28px}
   @page{size:A4;margin:12mm}
 }
