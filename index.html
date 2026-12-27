@@ -53,12 +53,8 @@
 
     <div class="card table-card">
       <div class="watermark" aria-hidden="true"></div>
-      <table class="items">
-        <thead>
-          <tr><th class="c-sr">Sr.</th><th>Item Name</th><th class="c-qty">Qty</th><th class="c-rate">Rate</th><th class="c-amt">Amount</th><th class="c-x"></th></tr>
-        </thead>
-        <tbody id="itemsBody"></tbody>
-      </table>
+      <div class="items-head"><span>Items</span><span class="items-hint">Item ka naam poori line mein likhen</span></div>
+      <div id="itemsBody" class="items-list"></div>
       <button id="addItemBtn" class="btn ghost">＋ Add Item</button>
       <div class="grand"><span>GRAND TOTAL (Rs.)</span><strong id="grandTotal">0</strong></div>
     </div>

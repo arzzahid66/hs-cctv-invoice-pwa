@@ -24,28 +24,40 @@ function todayStr() {
 }
 function status(msg) { $('statusMsg').textContent = msg; }
 
-/* ---------- Items table ---------- */
+/* ---------- Items (card per item: name full width, then qty/rate/amount) ---------- */
+function itemCards() { return [...$('itemsBody').querySelectorAll('.item-card')]; }
 function addItemRow(item = {}) {
   const body = $('itemsBody');
-  if (body.rows.length >= MAX_ITEMS) { status('Maximum 15 items ek bill mein.'); return; }
-  const tr = document.createElement('tr');
-  tr.innerHTML = `
-    <td class="sr"></td>
-    <td><input class="it-name" type="text" placeholder="Item name" value="${esc(item.name || '')}"></td>
-    <td><input class="it-qty num" type="number" inputmode="decimal" min="0" placeholder="0" value="${item.qty ?? ''}"></td>
-    <td><input class="it-rate num" type="number" inputmode="decimal" min="0" placeholder="0" value="${item.rate ?? ''}"></td>
-    <td class="amt">0</td>
-    <td><button class="row-del" title="Remove" aria-label="Remove item">✕</button></td>`;
-  tr.querySelector('.row-del').onclick = () => { tr.remove(); renumber(); recalc(); };
-  tr.querySelectorAll('input').forEach((i) => i.addEventListener('input', recalc));
-  body.appendChild(tr);
+  if (itemCards().length >= MAX_ITEMS) { status('Maximum 15 items ek bill mein.'); return; }
+  const card = document.createElement('div');
+  card.className = 'item-card';
+  card.innerHTML = `
+    <div class="item-top">
+      <span class="sr" aria-hidden="true"></span>
+      <label class="item-name-label">Item Name
+        <input class="it-name" type="text" placeholder="Item name likhen" autocomplete="off" value="${esc(item.name || '')}">
+      </label>
+      <button class="row-del" title="Remove item" aria-label="Remove item">✕</button>
+    </div>
+    <div class="item-nums">
+      <label>Qty
+        <input class="it-qty num" type="number" inputmode="decimal" min="0" placeholder="0" value="${item.qty ?? ''}">
+      </label>
+      <label>Rate (Rs.)
+        <input class="it-rate num" type="number" inputmode="decimal" min="0" placeholder="0" value="${item.rate ?? ''}">
+      </label>
+      <div class="amt-wrap"><span>Amount (Rs.)</span><strong class="amt">0</strong></div>
+    </div>`;
+  card.querySelector('.row-del').onclick = () => { card.remove(); renumber(); recalc(); };
+  card.querySelectorAll('input').forEach((i) => i.addEventListener('input', recalc));
+  body.appendChild(card);
   renumber(); recalc();
 }
 function renumber() {
-  [...$('itemsBody').rows].forEach((r, i) => { r.querySelector('.sr').textContent = i + 1; });
+  itemCards().forEach((r, i) => { r.querySelector('.sr').textContent = i + 1; });
 }
 function readItems() {
-  return [...$('itemsBody').rows].map((r) => {
+  return itemCards().map((r) => {
     const name = r.querySelector('.it-name').value.trim();
     const qty = parseFloat(r.querySelector('.it-qty').value) || 0;
     const rate = parseFloat(r.querySelector('.it-rate').value) || 0;
@@ -54,7 +66,7 @@ function readItems() {
 }
 function recalc() {
   let total = 0;
-  [...$('itemsBody').rows].forEach((r) => {
+  itemCards().forEach((r) => {
     const qty = parseFloat(r.querySelector('.it-qty').value) || 0;
     const rate = parseFloat(r.querySelector('.it-rate').value) || 0;
     const amt = qty * rate;
@@ -330,10 +342,18 @@ async function renderBillCanvas(b) {
   ctx.fillStyle = '#ffffff'; ctx.font = 'bold 36px Arial, sans-serif';
   ctx.textAlign = 'left'; ctx.fillText('GRAND TOTAL (Rs.)', M + 24, gy + 51);
   ctx.textAlign = 'right'; ctx.fillText(fmt(b.total), W - M - 24, gy + 51);
-  // Signatures
-  ctx.fillStyle = '#374151'; ctx.font = '28px Arial, sans-serif';
+  // Thanks greeting for the customer (no customer signature on saved image)
+  ctx.fillStyle = '#312e81'; ctx.font = 'bold 29px Arial, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('Customer Signature: ______________', M, gy + 150);
+  let custName = String(b.customerName || '').trim();
+  let thanks = custName ? `Thanks, ${custName}!` : 'Thank you for your business!';
+  while (ctx.measureText(thanks).width > W / 2 - M - 16 && custName.length > 3) {
+    custName = custName.slice(0, -1);
+    thanks = `Thanks, ${custName}…!`;
+  }
+  ctx.fillText(thanks, M, gy + 150);
+  // Proprietor signature only
+  ctx.fillStyle = '#374151'; ctx.font = '28px Arial, sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText('For H & S CCTV: ______________', W - M, gy + 150);
   return canvas;
