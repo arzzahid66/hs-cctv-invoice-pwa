@@ -198,7 +198,10 @@ function renderHistory() {
       </div>
       <div class="row-side">
         <div class="total">Rs. ${fmt(b.total)}</div>
-        <button class="btn edit-btn" data-edit="${b.id}">✏️ Edit</button>
+        <div class="row-actions">
+          <button class="btn edit-btn" data-edit="${b.id}">✏️ Edit</button>
+          <button class="btn delete-btn" data-delete="${b.id}">🗑️ Delete</button>
+        </div>
       </div>
     </div>`).join('')
     : '<div class="empty">Abhi koi bill history mein nahi hai.<br>New Bill bana kar Save karen.</div>';
@@ -208,6 +211,20 @@ function renderHistory() {
   document.querySelectorAll('[data-edit]').forEach((el) => {
     el.onclick = (e) => { e.stopPropagation(); editBill(el.dataset.edit); };
   });
+  document.querySelectorAll('[data-delete]').forEach((el) => {
+    el.onclick = (e) => { e.stopPropagation(); deleteBillFromHistory(el.dataset.delete); };
+  });
+}
+async function deleteBillFromHistory(id) {
+  const b = bills.find((x) => x.id === id);
+  if (!b) return;
+  bills = bills.filter((x) => x.id !== b.id);
+  persist();
+  renderHistory();
+  const msg = `Bill #${b.invoiceNo} delete ho gaya.`;
+  status(msg);
+  $('historyMeta').textContent = bills.length ? `${msg} Kul ${bills.length} bill(s) history mein hain.` : msg;
+  try { await fetch(`/api/bills?id=${encodeURIComponent(b.id)}`, { method: 'DELETE' }); } catch {}
 }
 function billDetailHTML(b) {
   const rows = b.items.map((i, idx) => `
